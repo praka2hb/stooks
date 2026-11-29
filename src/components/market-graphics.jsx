@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { drawBell, drawSeries, makeSeries } from '../lib/graphics.mjs';
+import { onSky } from '../lib/sky';
 
 export function BellFigure() {
   const [session, setSession] = useState('open');
@@ -38,22 +39,22 @@ export function BellFigure() {
   );
 }
 
-export const UP = '#08875a';
-export const DOWN = '#d4234a';
-
 export function MarketChart({ coin, range = '24h', expanded = false, fill = false }) {
   const canvasRef = useRef(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const series = makeSeries(coin, range);
-    const options = expanded
-      ? { grid: true, fill: true, color: '#1546e8', benchmark: makeSeries(coin, range, true) }
-      : { color: coin.change < 0 ? DOWN : UP, fill };
-    const paint = () => drawSeries(canvas, series, options);
+    // Lines take the ink of the page, which changes with the market. A falling coin's small line is dashed.
+    const paint = () => {
+      const color = getComputedStyle(canvas).color;
+      drawSeries(canvas, series, expanded ? { large: true, color, benchmark: makeSeries(coin, range, true) } : { color, fill, dashed: coin.change < 0 });
+    };
     const resize = new ResizeObserver(paint);
     resize.observe(canvas);
     paint();
-    return () => resize.disconnect();
+    const timers = [];
+    const offSky = onSky(() => { for (const ms of [60, 300, 620]) timers.push(setTimeout(paint, ms)); });
+    return () => { resize.disconnect(); offSky(); timers.forEach(clearTimeout); };
   }, [coin, range, expanded, fill]);
 
   return expanded

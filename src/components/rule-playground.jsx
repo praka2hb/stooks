@@ -1,6 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
+import { useSky } from '../lib/sky';
+import { Ring, RuleShape } from './ring';
+import { useCentred } from './sky-zone';
 import { clamp, defaultSettings as d, getFee, getFeeSplit, rules } from '../lib/market-data.mjs';
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
@@ -8,6 +11,8 @@ const signed = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)
 const pct = (v, digits = 2) => `${v.toFixed(digits)}%`;
 const order = ['floor', 'bell', 'shadow', 'red', 'diamond', 'pass', 'earnings'];
 const TICKER = 'NVDA';
+// the Share Floor vault's water line; it slides left on a loop (CSS slosh) and rises with the vault
+const WAVE = 'M-300 62c75-34 150-34 225 0s150 34 225 0 150-34 225 0 150 34 225 0 150-34 225 0V700H-300Z';
 
 // ------------------------------------------------------------------ controls
 
@@ -39,8 +44,12 @@ function Readout({ items }) {
   );
 }
 
-/** Controls and numbers on the left, the rule's animated picture on the right. */
+const InView = createContext(false);
+const SKY = { blue: 'blue', ink: 'navy', mint: 'mint', red: 'red' };
+
+/** Controls and numbers on the left, the rule's picture on the right. The whole page takes the rule's light. */
 function Layout({ controls, readout, note, stage, tone = 'blue' }) {
+  useSky({ state: SKY[tone], calm: 0.6 }, 4, useContext(InView));
   return (
     <>
       <div className="pg-controls">{controls}</div>
@@ -75,8 +84,16 @@ function Floor() {
       stage={
         <div className="vis-vault">
           <div className="vis-drops">{Array.from({ length: drops }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.35}s`, left: `${18 + ((i * 37) % 64)}%` }} />)}</div>
-          <div className="vis-jar"><div className="vis-fill" style={{ height: `${level * 100}%` }}><span>{TICKER}</span></div></div>
-          <span className="vis-caption">{usd.format(vault)} of stock</span>
+          <Ring>
+            <clipPath id="vault-round"><circle cx="300" cy="300" r="251" /></clipPath>
+            {/* The same wave twice, moving in step: once as the water, once as the clip that turns the label navy
+                where it's under water, so the colour change follows the wave instead of a straight line. */}
+            <clipPath id="vault-wet"><path className="vault-wave" d={WAVE} style={{ translate: `0 ${(1 - level) * 502}px` }} /></clipPath>
+            <g clipPath="url(#vault-round)"><path className="vault-wave vault-water" d={WAVE} style={{ translate: `0 ${(1 - level) * 502}px` }} /></g>
+            <text x="300" y="306" className="ring-name">{TICKER}</text>
+            <text x="300" y="372" className="ring-sub">{usd.format(vault)}</text>
+            <g clipPath="url(#vault-wet)" className="wet"><text x="300" y="306" className="ring-name">{TICKER}</text><text x="300" y="372" className="ring-sub">{usd.format(vault)}</text></g>
+          </Ring>
         </div>
       }
     />
@@ -151,7 +168,7 @@ function Shadow() {
         <div className="vis-seesaw">
           <div className="beam" style={{ transform: `rotate(${-tilt}deg)` }}>
             <span className="end stock">{TICKER}<b>{signed(move)}</b></span>
-            <span className="end fee">FEE<b>{pct(fee)}</b></span>
+            <span className="end fee">fee<b>{pct(fee)}</b></span>
           </div>
           <div className="pivot" />
         </div>
@@ -237,12 +254,11 @@ function Pass() {
       tone={yes ? 'mint' : 'ink'}
       stage={
         <div className={`vis-pass${yes ? ' valid' : ''}`}>
-          <div className="ticket">
-            <span className="ticket-top">Shareholder pass</span>
-            <strong>{TICKER}</strong>
-            <span className="ticket-fee">Fee {pct(fee)}</span>
-            <span className="stamp">{yes ? 'Verified' : 'No shares'}</span>
-          </div>
+          <Ring>
+            <path className={`ring-arc pass-arc${yes ? ' on' : ''}`} d="M300 38A262 262 0 1 1 299.9 38" pathLength="1" />
+            <text x="300" y="306" className="ring-name">{TICKER}</text>
+            <text x="300" y="372" className="ring-sub">{yes ? `fee ${pct(fee)}` : 'no shares'}</text>
+          </Ring>
         </div>
       }
     />
@@ -279,7 +295,7 @@ function Earnings() {
           </svg>
           {result === 'beat' && <span className="burst">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg)` }} />)}</span>}
           {result === 'miss' && <span className="flames"><i /><i /><i /></span>}
-          <strong>{result === 'beat' ? '100% PAYOUT' : result === 'miss' ? 'BUYBACK + BURN' : 'NO EFFECT'}</strong>
+          <strong>{result === 'beat' ? '100% payout' : result === 'miss' ? 'buyback + burn' : 'no effect'}</strong>
         </div>
       }
     />
@@ -292,16 +308,18 @@ export function RulePlayground() {
   const [active, setActive] = useState('floor');
   const Panel = panels[active];
   const rule = rules[active];
+  const root = useRef(null);
+  const inView = useCentred(root);
   return (
-    <div className="playground">
+    <InView.Provider value={inView}>
+    <div className="playground" ref={root}>
       <div className="pg-list" role="tablist" aria-label="Rules">
         {order.map(id => (
           <button
             key={id} type="button" role="tab" id={`pg-tab-${id}`} aria-selected={active === id} aria-controls="pg-panel"
             onClick={() => setActive(id)}
           >
-            <span>{rules[id].name}</span>
-            {rules[id].always && <small>Always on</small>}
+            <RuleShape id={id} /><span>{rules[id].name}</span>
           </button>
         ))}
       </div>
@@ -311,5 +329,6 @@ export function RulePlayground() {
         <div className="pg-body" key={active}><Panel /></div>
       </div>
     </div>
+    </InView.Provider>
   );
 }

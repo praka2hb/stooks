@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Segmented } from './market-ui';
 
 export const intervals = [['60', '1m'], ['300', '5m'], ['900', '15m'], ['3600', '1h'], ['14400', '4h'], ['86400', '1D']];
-const styles = [['line', 'Line'], ['candles', 'Candles']];
+const styles = [['line', 'line'], ['candles', 'candles']];
 const MAX_CANDLES = 60;
 
 const W = 760;

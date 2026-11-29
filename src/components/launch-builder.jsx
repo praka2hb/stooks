@@ -11,7 +11,9 @@ import { saveDraft } from '../lib/drafts';
 import { dexPrice } from '../lib/stock-prices';
 import { MAX_RULES, defaultSettings, dollars, getFee, getFeeSplit, optionalRules, rules, sessionOptions, allStocks, stockById } from '../lib/market-data.mjs';
 import { coinPath } from '../lib/routes.mjs';
-import { RuleIcon, Segmented, StockAvatar } from './market-ui';
+import { useSky } from '../lib/sky';
+import { RuleIcon, Segmented, StockLogo } from './market-ui';
+import { Arc, Ring, RuleShape } from './ring';
 
 // Live: every Coinbase stock the factory allowlists (feed stocks first, then by tokens in circulation).
 const liveStocks = Object.values(knownStocks).map(s => ({ ...s, price: 0, move: 0 }));
@@ -79,7 +81,22 @@ function RuleParameters({ id, settings, update, disabled }) {
   );
 }
 
-function LaunchPreview({ name, symbol, image, stock, cap, devBuy, session, setSession, settings, feedback, busy, count }) {
+/** The ring from the video: one quarter per rule, closing into a lock while the launch is signed. */
+function LaunchRing({ stock, picked, busy }) {
+  return (
+    <div className="launch-ring">
+      <Ring label={`${picked.length} of ${MAX_RULES} rules on ${stock.id}`}>
+        {Array.from({ length: MAX_RULES }, (_, i) => <Arc key={i} from={i / MAX_RULES + 0.018} to={(i + 1) / MAX_RULES - 0.018} on={i < picked.length && !busy} />)}
+        <Arc from={0} to={1} on={busy} className="ring-lock" />
+        <text x="300" y="312" className="ring-name" style={{ fontSize: Math.min(118, 620 / stock.id.length) }}>{stock.id}</text>
+        <text x="300" y="378" className="ring-sub">{busy ? 'locking' : `${picked.length} of ${MAX_RULES}`}</text>
+      </Ring>
+      <div className="launch-ring-rules">{picked.map(id => <span key={id}><RuleShape id={id} />{rules[id].name}</span>)}</div>
+    </div>
+  );
+}
+
+function LaunchPreview({ name, symbol, image, stock, cap, devBuy, session, setSession, settings, feedback, busy, picked }) {
   const devShare = devBuyShare(Number(devBuy), Number(cap));
   const feeSplit = getFeeSplit(settings, stock, session);
   const split = [
@@ -89,14 +106,14 @@ function LaunchPreview({ name, symbol, image, stock, cap, devBuy, session, setSe
   return (
     <aside className="launch-preview">
       <section className="preview-panel" aria-labelledby="preview-title">
-        <div className="preview-panel-header"><span className="experience-dot" /><h2 id="preview-title">Launch preview</h2></div>
+        <h2 id="preview-title" className="sr-only">Launch preview</h2>
+        <LaunchRing stock={stock} picked={picked} busy={busy} />
         <div className="preview-coin">
-          {image ? <img className="preview-avatar" src={image} alt="" /> : <div className="preview-avatar">{symbol.slice(0, 2) || name.slice(0, 1).toUpperCase() || '?'}</div>}
-          <div><strong>{symbol || name || 'Your coin'}</strong><span>Paired with {stock.id}</span></div>
+          {image ? <img className="preview-avatar" src={image} alt="" /> : null}
+          <div><strong>{symbol || name || 'your coin'}</strong><span>paired with {stock.id}</span></div>
         </div>
         <div className="preview-line"><span>Opening FDV</span><strong>{cap ? dollars.format(Number(cap)) : '—'}</strong></div>
         <div className="preview-line"><span>Dev buy</span><strong>{devShare ? `${dollars.format(Number(devBuy))} · ${(devShare * 100).toFixed(2)}% of supply` : 'None'}</strong></div>
-        <div className="preview-line"><span>Rules picked</span><strong>{count} of {MAX_RULES}</strong></div>
         <div className="preview-session">
           <span>Market session</span><Segmented label="Market session" options={sessionOptions} value={session} onChange={setSession} />
         </div>
@@ -111,7 +128,7 @@ function LaunchPreview({ name, symbol, image, stock, cap, devBuy, session, setSe
             {split.map(({ label, color, value }) => <div key={label}><dt><i className={`split-${color}`} />{label}</dt><dd>{value}%</dd></div>)}
           </dl>
         </section>
-        <button className="button button-primary full-button" type="submit" disabled={busy}>{busy ? 'Launching…' : isLive ? 'Launch on Base' : 'Save demo launch'}</button>
+        <button className="button button-primary full-button" type="submit" disabled={busy}>{busy ? 'launching…' : isLive ? 'launch on base' : 'save demo launch'}</button>
         <p className="preview-note">{isLive ? 'One transaction. Supply goes into a Uniswap v4 pool, locked forever. Rules lock on-chain. Buys in the first 5 minutes pay a sniper fee, from 25% down to normal, and it all goes to the vault.' : 'Demo mode: saves in this browser. No wallet needed.'}</p>
         <p id="launch-feedback" role="status">{feedback}</p>
       </section>
@@ -158,6 +175,8 @@ export function LaunchBuilder() {
   }
   const [settings, setSettings] = useState(defaultSettings);
   const [session, setSession] = useState('open');
+  const [simulated, setSimulated] = useState(false); // the sky follows New York until someone flips the session
+  useSky({ state: session === 'closed' ? 'navy' : 'blue' }, 2, simulated);
   const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
@@ -262,14 +281,14 @@ export function LaunchBuilder() {
   return (
     <>
       <div className="app-heading">
-        <div><Link className="back-link" href="/markets/">Markets</Link><h1>Launch a coin</h1><p>Choose a stock, then pick up to {MAX_RULES} rules. Share Floor is always on.</p></div>
-        <span className="demo-label">{isLive ? 'Live on Base' : 'Demo builder'}</span>
+        <div><Link className="back-link" href="/markets/">markets</Link><h1>launch a coin.</h1><p>Choose a stock, then pick up to {MAX_RULES} rules. Share Floor is always on.</p></div>
+        <span className="demo-label">{isLive ? 'live on base' : 'demo builder'}</span>
       </div>
       <form className="launch-layout" onSubmit={onSubmit}>
         <div className="launch-fields">
           <fieldset className="form-panel">
             <legend className="sr-only">Paired stock</legend>
-            <h2>Paired stock</h2><p>The token your coin trades against.</p>
+            <h2>pick a stock.</h2><p>The token your coin trades against.</p>
             {stockChoices.length > SHOWN && (
               <input className="stock-search" type="search" placeholder={`Search ${stockChoices.length} stocks`} aria-label="Search stocks" value={query} onChange={event => setQuery(event.target.value)} />
             )}
@@ -277,7 +296,8 @@ export function LaunchBuilder() {
               {shown.map(entry => (
                 <label className="stock-option" key={entry.id}>
                   <input type="radio" name="stock" value={entry.id} checked={stockId === entry.id} onChange={() => pickStock(entry)} />
-                  <StockAvatar stock={entry} /><span><strong>{entry.id}</strong><small>{entry.name}</small></span>
+                  <StockLogo id={entry.id} className="stock-option-logo" />
+                  <span><strong>{entry.id}</strong><small>{entry.name}</small></span>
                 </label>
               ))}
             </div>
@@ -294,7 +314,7 @@ export function LaunchBuilder() {
           </fieldset>
           <fieldset className="form-panel">
             <legend className="sr-only">Coin identity</legend>
-            <h2>Coin identity</h2>
+            <h2>name it.</h2>
             <div className="field-grid">
               <label>Coin name<input name="name" maxLength={36} required placeholder="Silicon Alley" value={name} onChange={event => { setName(event.target.value); setFeedback(''); }} /></label>
               <label>Ticker<input name="symbol" maxLength={10} required pattern="[A-Za-z0-9]{2,10}" title="Use 2 to 10 letters or numbers" placeholder="CHIPS" value={symbol} onChange={event => setSymbol(event.target.value)} /></label>
@@ -318,16 +338,16 @@ export function LaunchBuilder() {
           </fieldset>
           <fieldset className="form-panel rules-form">
             <legend className="sr-only">Trading rules</legend>
-            <h2>Trading rules</h2><p>Rule settings lock on-chain when the coin launches.</p>
+            <h2>set the rules.</h2><p>Rule settings lock on-chain when the coin launches.</p>
             {Object.entries(rules).map(([id, rule]) => (
               <div className="builder-rule" key={id}>
                 <label className="builder-rule-header">
-                  <RuleIcon rule={rule} />
+                  <RuleIcon id={id} />
                   <span><strong>{rule.name}</strong><small>{rule.description}</small></span>
                   {rule.always
-                    ? <span className="rule-tag included">Always on</span>
+                    ? <span className="rule-tag included">always on</span>
                     : needsFeed && FEED_RULES.includes(id)
-                      ? <span className="rule-tag">Needs a price feed</span>
+                      ? <span className="rule-tag">needs a price feed</span>
                       : <input className="switch" type="checkbox" name={id} checked={settings[id]} onChange={event => updateSetting(id, event.target.checked)} />}
                 </label>
                 {!rule.always && <RuleParameters id={id} settings={settings} update={updateSetting} disabled={!settings[id]} />}
@@ -335,7 +355,7 @@ export function LaunchBuilder() {
             ))}
           </fieldset>
         </div>
-        <LaunchPreview name={name.trim()} symbol={symbol.toUpperCase()} image={image} stock={stock} cap={cap} devBuy={devBuy} session={session} setSession={setSession} settings={settings} feedback={feedback} busy={busy} count={picked.length} />
+        <LaunchPreview name={name.trim()} symbol={symbol.toUpperCase()} image={image} stock={stock} cap={cap} devBuy={devBuy} session={session} setSession={key => { setSession(key); setSimulated(true); }} settings={settings} feedback={feedback} busy={busy} picked={picked} />
       </form>
     </>
   );

@@ -28,7 +28,7 @@ function WalletPicker({ wallets, error }) {
   return (
     <dialog ref={dialog} className="wallet-dialog" aria-labelledby="wallet-title" onClose={closeWalletPicker} onClick={e => e.target === dialog.current && dialog.current.close()}>
       <div className="wallet-dialog-head">
-        <h2 id="wallet-title">Connect a wallet</h2>
+        <h2 id="wallet-title">connect a wallet.</h2>
         <button type="button" className="wallet-close" aria-label="Close" onClick={() => dialog.current.close()}>×</button>
       </div>
       {wallets.length ? (
@@ -59,7 +59,7 @@ export function WalletButton() {
   const { address, info, wallets, picker, error } = useWallet();
   const [menu, setMenu] = useState(false);
   useEffect(() => { discoverWallets(); }, []);
-  if (!isLive) return <span className="demo-label">Demo</span>;
+  if (!isLive) return <span className="demo-label">demo</span>;
   return (
     <>
       {address ? (
@@ -76,7 +76,7 @@ export function WalletButton() {
           )}
         </span>
       ) : (
-        <button type="button" className="button button-primary wallet-button" onClick={openWalletPicker}>Connect wallet</button>
+        <button type="button" className="button button-primary wallet-button" onClick={openWalletPicker}>connect <span className="wide">wallet</span></button>
       )}
       {picker && <WalletPicker wallets={wallets} error={error} />}
     </>

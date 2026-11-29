@@ -13,8 +13,8 @@ export function DraftMarket() {
 
   return (
     <div className="empty-state">
-      <h1>Market unavailable</h1><p>Saved demo launches are available in the browser that created them.</p>
-      <Link className="button button-primary" href="/markets/">Browse markets</Link>
+      <h1>no market here.</h1><p>Saved demo launches are available in the browser that created them.</p>
+      <Link className="button button-primary" href="/markets/">see markets</Link>
     </div>
   );
 }

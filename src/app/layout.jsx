@@ -1,24 +1,25 @@
-import { Geist_Mono, Nunito } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { LegacyLinks } from '../components/legacy-links';
+import { MarketSky } from '../components/market-sky';
+import { skyScript } from '../lib/market-clock';
 
-// Self-hosted at build time by next/font; no requests go to Google from the browser.
-// Same stack as Pons: SF Pro Rounded on Apple devices, Nunito (variable weight) everywhere else.
-const sans = Nunito({ subsets: ['latin'], variable: '--font-sans' });
-const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-mono' });
-
+// Geist, variable weight, self-hosted. Same type as the product video. A licensed Aeonik would sit in front of it in --sans.
+const sans = localFont({ src: './fonts/Geist.woff2', weight: '100 900', variable: '--font-sans', display: 'swap' });
 export const metadata = {
-  title: { default: 'Stooks — The stock sets the rules', template: '%s — Stooks' },
+  title: { default: 'stooks. the stock sets the rules', template: '%s · stooks' },
   description: 'Launch a coin wired to a tokenized stock on Base. Market hours, red days and earnings change its fees, payouts and buybacks automatically.',
-  icons: { icon: '/assets/favicon.png' },
+  icons: { icon: [{ url: '/assets/mark.svg', type: 'image/svg+xml' }, { url: '/assets/icon.png', sizes: '256x256', type: 'image/png' }], apple: '/assets/apple-icon.png' },
 };
 
-export const viewport = { themeColor: '#f2f2f0' };
+export const viewport = { themeColor: '#18a9ff' };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={sans.variable} data-sky="blue" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: skyScript }} />
+        <MarketSky />
         <LegacyLinks />
         <a className="skip-link" href="#main">Skip to content</a>
         {children}

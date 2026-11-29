@@ -7,7 +7,8 @@ import { formatUnits, parseUnits } from 'viem';
 import { abis, config, connectWallet, ensureAllowance, publicClient, write } from '../lib/chain';
 import { compactDollars, rules } from '../lib/market-data.mjs';
 import { loadActivity, loadCoin, loadPosition, useLoader, useWallet } from '../lib/onchain';
-import { Avatar, RuleIcon, Segmented } from './market-ui';
+import { useSky } from '../lib/sky';
+import { Avatar, RuleIcon, Segmented, StockLogo } from './market-ui';
 import { ChartToolbar, PriceChart, usd } from './price-chart';
 
 const SLIPPAGE_BPS = 200n; // 2% below the simulated output
@@ -52,7 +53,7 @@ export function LiveMarket() {
   return (
     <div className="empty-state" role="status">
       {coin.loading ? <p>Loading market from Base…</p> : (
-        <><h1>Market unavailable</h1><p>{coin.error?.shortMessage || coin.error?.message}</p><Link className="button button-primary" href="/markets/">Browse markets</Link></>
+        <><h1>no market here.</h1><p>{coin.error?.shortMessage || coin.error?.message}</p><Link className="button button-primary" href="/markets/">see markets</Link></>
       )}
     </div>
   );
@@ -89,6 +90,9 @@ function LiveCoin({ coin, reload }) {
   const refresh = () => { reload(); setNonce(n => n + 1); };
   const stock = coin.stockInfo;
   const toUsd = useCallback(p => p * (stock.price || 0), [stock.price]);
+  // A red day on the paired stock turns the page red, if this coin has Red Day Boost.
+  const redDay = coin.rules.includes('red') && stock.moveKnown && stock.move * 100 <= -coin.hookRules.triggerBps;
+  useSky({ state: redDay ? 'red' : undefined }, 2, Boolean(redDay));
 
   const trades = activity.data?.trades ?? [];
   const holders = activity.data?.holders ?? [];
@@ -104,7 +108,7 @@ function LiveCoin({ coin, reload }) {
 
   return (
     <div className="td-page">
-      <Link className="back-link" href="/markets/">Markets</Link>
+      <Link className="back-link" href="/markets/">markets</Link>
       <header className="td-head">
         <div className="td-title">
           <Avatar coin={coin} large />
@@ -113,7 +117,7 @@ function LiveCoin({ coin, reload }) {
             <p className="td-meta">
               <span>by <AddressLink value={coin.launcher} /></span>
               <span>{ago(coin.launchTime, now)} ago</span>
-              <span>{stock.id} pair</span>
+              <span className="td-pair"><StockLogo id={stock.id} />{stock.id} pair</span>
               <CopyValue value={coin.meme} label="token address" />
             </p>
           </div>
@@ -171,7 +175,7 @@ function LiveCoin({ coin, reload }) {
           <section className="td-activity" aria-label="Activity">
             <div className="td-tabs">
               <div role="tablist" aria-label="Activity">
-                {[['trades', 'Trades'], ['holders', 'Holders'], ['rules', 'Rules']].map(([key, label]) => (
+                {[['trades', 'trades'], ['holders', 'holders'], ['rules', 'rules']].map(([key, label]) => (
                   <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
                 ))}
               </div>
@@ -186,7 +190,7 @@ function LiveCoin({ coin, reload }) {
         <aside className="td-aside">
           <TradePanel coin={coin} position={position.data} address={address} onDone={refresh} />
           <section className="td-card td-vault" aria-labelledby="vault-title">
-            <h2 id="vault-title">Share vault</h2>
+            <h2 id="vault-title">the vault.</h2>
             <div className="vault-value">{fmt(coin.vaultStock, 6)} <span>{stock.id}</span></div>
             <dl className="vault-metrics">
               <div><dt>Vault value</dt><dd>{compactDollars.format(coin.vaultUsd)}</dd></div>
@@ -274,14 +278,14 @@ function LiveRules({ coin, position }) {
       <p className="td-rules-note">Locked on-chain at launch · trading fee now {pct(coin.feeBps)}, vault share {pct(coin.vaultShareBps)}</p>
       {coin.rules.map(id => (
         <div className="active-rule" key={id}>
-          <RuleIcon rule={rules[id]} /><span><strong>{rules[id].name}</strong><small>{rules[id].description}</small></span><span>{effects[id]}</span>
+          <RuleIcon id={id} /><span><strong>{rules[id].name}</strong><small>{rules[id].description}</small></span><span>{effects[id]}</span>
         </div>
       ))}
     </div>
   );
 }
 
-const modes = [['buy', 'Buy'], ['sell', 'Sell'], ['redeem', 'Redeem']];
+const modes = [['buy', 'buy'], ['sell', 'sell'], ['redeem', 'redeem']];
 
 function TradePanel({ coin, position, address, onDone }) {
   const stock = coin.stockInfo;
@@ -396,7 +400,7 @@ function TradePanel({ coin, position, address, onDone }) {
         </p>
         {mode === 'redeem' && !redeemOpen && <p className="td-slippage">Redemption opens {new Date(coin.redeemOpensAt * 1000).toLocaleString()}.</p>}
         <button className={`td-submit ${mode}`} type="submit" disabled={status.busy || (mode === 'redeem' && !redeemOpen)}>
-          {status.busy ? 'Working…' : !address ? 'Connect wallet' : mode === 'buy' ? `Buy ${coin.symbol}` : mode === 'sell' ? `Sell ${coin.symbol}` : `Redeem for ${stock.id}`}
+          {status.busy ? 'working…' : !address ? 'connect wallet' : mode === 'buy' ? `buy ${coin.symbol}` : mode === 'sell' ? `sell ${coin.symbol}` : `redeem for ${stock.id}`}
         </button>
       </form>
       {status.msg && (

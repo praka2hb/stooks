@@ -2,15 +2,18 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { compactDollars, defaultSettings, getFee, percent, rules, stockById, units } from '../lib/market-data.mjs';
+import { compactDollars, defaultSettings, getFee, getFeeSplit, percent, rules, stockById, units } from '../lib/market-data.mjs';
 import { marketPath } from '../lib/routes.mjs';
+import { makeSeries } from '../lib/graphics.mjs';
+import { useSky } from '../lib/sky';
 import { MarketChart } from './market-graphics';
-import { Avatar, Delta, RuleIcon, Segmented } from './market-ui';
+import { Avatar, Delta, RuleIcon, Segmented, StockLogo } from './market-ui';
+import { Ring } from './ring';
 
 const chartRanges = ['1h', '24h', '7d'].map(range => [range, range]);
-const sessions = [['open', 'Market open'], ['closed', 'Market closed']];
-const swapOptions = [['buy', 'Buy'], ['sell', 'Sell']];
-const redeemOptions = [...swapOptions, ['redeem', 'Redeem']];
+const sessions = [['open', 'market open'], ['closed', 'after the bell']];
+const swapOptions = [['buy', 'buy'], ['sell', 'sell']];
+const redeemOptions = [...swapOptions, ['redeem', 'redeem']];
 
 function PriceChart({ coin, price, stock }) {
   const [range, setRange] = useState('24h');
@@ -18,13 +21,16 @@ function PriceChart({ coin, price, stock }) {
   return (
     <section className="chart-panel" aria-labelledby="price-heading">
       <div className="chart-top">
-        <div><h2 id="price-heading">Meme price</h2><div className="coin-price">${price.toFixed(6)} <Delta value={coin.change} /></div></div>
+        <div><h2 id="price-heading">price</h2><div className="coin-price">${price.toFixed(6)} <Delta value={coin.change} /></div></div>
         {!coin.draft && <Segmented className="chart-ranges" label="Chart range" options={chartRanges} value={range} onChange={setRange} />}
       </div>
       {coin.draft
         ? <div className="chart-empty">Your demo market has no trades yet.</div>
         : <>
-            <MarketChart coin={coin} range={range} expanded />
+            <div className="chart-ride">
+              <MarketChart coin={coin} range={range} expanded />
+              <span className="chart-rider" style={{ '--y': 1 - makeSeries(coin, range).at(-1) }}><Avatar coin={coin} /></span>
+            </div>
             <div className="chart-bottom"><span><i className="legend-meme" />{coin.symbol}</span><span><i className="legend-stock" />{stock.id}</span><span className="chart-caption">Illustrative trend · normalized</span></div>
           </>}
     </section>
@@ -35,12 +41,12 @@ function ActiveRules({ coin, effects, session, setSession }) {
   return (
     <section className="fee-panel" aria-labelledby="active-rule-title">
       <div className="fee-heading">
-        <div><h2 id="active-rule-title">Active rules</h2><p>Configured at launch</p></div>
+        <div><h2 id="active-rule-title">the rules.</h2><p>Locked at launch</p></div>
         <Segmented className="coin-sessions" label="Market session" options={sessions} value={session} onChange={setSession} />
       </div>
       {coin.rules.map(id => (
         <div className="active-rule" key={id}>
-          <RuleIcon rule={rules[id]} /><span><strong>{rules[id].name}</strong><small>{rules[id].description}</small></span><span>{effects[id]}</span>
+          <RuleIcon id={id} /><span><strong>{rules[id].name}</strong><small>{rules[id].description}</small></span><span>{effects[id]}</span>
         </div>
       ))}
     </section>
@@ -64,7 +70,7 @@ function TradePreview({ coin, stock, fee, floor, price, hasVault }) {
 
   return (
     <section className="trade-panel" aria-labelledby="trade-title">
-      <div className="trade-heading"><h2 id="trade-title">Trade preview</h2><span className="demo-label">Demo</span></div>
+      <div className="trade-heading"><h2 id="trade-title">trade.</h2><span className="demo-label">demo</span></div>
       <Segmented className="trade-tabs" label="Trade action" options={hasVault ? redeemOptions : swapOptions} value={mode} onChange={changeMode} />
       <label className="form-field" htmlFor="trade-amount">You pay</label>
       <div className="field-unit"><input type="number" id="trade-amount" min="0" step="any" value={input} inputMode="decimal" onChange={event => setInput(event.target.value)} /><span>{isBuying ? stock.id : coin.symbol}</span></div>
@@ -84,6 +90,7 @@ function TradePreview({ coin, stock, fee, floor, price, hasVault }) {
 
 export function CoinMarket({ coin }) {
   const [session, setSession] = useState('open');
+  const [simulated, setSimulated] = useState(false);
   const stock = stockById[coin.stock];
   const settings = {
     ...defaultSettings,
@@ -94,6 +101,11 @@ export function CoinMarket({ coin }) {
   const price = coin.cap / 1e9;
   const floor = coin.vault / 2.7e8;
   const fee = getFee(settings, stock, session);
+  const redDay = session === 'open' && coin.rules.includes('red') && stock.move <= -settings.redTrigger;
+  const split = getFeeSplit(settings, stock, session);
+  // Red when the paired stock has a red day. Otherwise New York's light, until someone flips the session here.
+  const light = redDay ? 'red' : simulated ? (session === 'closed' ? 'navy' : 'blue') : null;
+  useSky({ state: light ?? undefined }, 2, Boolean(light));
   const effects = {
     bell: `${fee.toFixed(2)}% current fee`,
     floor: `${units.format(coin.vault)} ${stock.id}`,
@@ -108,20 +120,28 @@ export function CoinMarket({ coin }) {
     <>
       <Link className="back-link" href={marketPath(stock.id)}>{stock.id} markets</Link>
       <div className="coin-page-title">
-        <Avatar coin={coin} large /><div><h1>{coin.symbol} <span>/ {stock.id}</span></h1><p>{coin.name} · {stock.name} pair</p></div>
-        <span className="demo-label">{coin.draft ? 'Demo launch saved' : 'Sample market'}</span>
+        <Avatar coin={coin} large /><div><h1>{coin.symbol}</h1><p className="coin-pair-line">{coin.name}. Paired with <StockLogo id={stock.id} />{stock.id}</p></div>
+        <span className="demo-label">{coin.draft ? 'demo launch saved' : 'sample market'}</span>
       </div>
       <div className="coin-layout">
         <div className="coin-main">
           <PriceChart coin={coin} price={price} stock={stock} />
-          <ActiveRules coin={coin} effects={effects} session={session} setSession={setSession} />
+          <ActiveRules coin={coin} effects={effects} session={session} setSession={key => { setSession(key); setSimulated(true); }} />
         </div>
         <aside className="coin-aside">
           <TradePreview coin={coin} stock={stock} fee={fee} floor={floor} price={price} hasVault={hasVault} />
           {hasVault && (
             <section className="vault-panel" aria-labelledby="vault-title">
-              <h2 id="vault-title">Share vault</h2><div className="vault-value">{units.format(coin.vault)} <span>{stock.id}</span></div>
+              <h2 id="vault-title">the vault.</h2>
+              <div className="vault-ring">
+                <Ring label={`${Math.round(split.vault)}% of fees go to the vault, which holds ${units.format(coin.vault)} ${stock.id}`}>
+                  <path className="ring-arc ring-share on" d="M300 38A262 262 0 1 1 299.9 38" pathLength="100" style={{ strokeDasharray: `${split.vault} 100` }} />
+                  <text x="300" y="312" className="ring-name" style={{ fontSize: 104 }}>{units.format(coin.vault)}</text>
+                  <text x="300" y="376" className="ring-sub">{stock.id}</text>
+                </Ring>
+              </div>
               <dl className="vault-metrics">
+                <div><dt>Fees to the vault</dt><dd>{split.vault}%</dd></div>
                 <div><dt>Floor per 1M {coin.symbol}</dt><dd>{units.format(floor * 1e6)} {stock.id}</dd></div>
                 <div><dt>Sample payout rate</dt><dd>{coin.payout}%</dd></div>
               </dl>

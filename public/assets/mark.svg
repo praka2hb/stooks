@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="968 112 506 520" role="img" aria-label="Stooks">
+<defs>
+<linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffa6cb"/><stop offset="1" stop-color="#fb7cad"/></linearGradient>
+<linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff1a35"/><stop offset="1" stop-color="#e20a2e"/></linearGradient>
+<clipPath id="hole"><path d="M1157 428.2C1157 449.8 1173.3 465.2 1195 463.9L1245 460.9C1266.7 459.6 1283 442.3 1283 420.7L1283 344.7C1283 323 1266.7 307.6 1245 308.9L1195 311.9C1173.3 313.2 1157 330.5 1157 352.2Z"/></clipPath>
+<path id="o" d="M1075 347C1075 274.1 1115.5 232.6 1191 228.1L1249 224.7C1324.5 220.2 1365 256.9 1365 329.8L1365 426.8C1365 499.7 1324.5 541.2 1249 545.7L1191 549.1C1115.5 553.6 1075 516.9 1075 444Z"/>
+</defs>
+<path d="M1255 40V300" fill="none" stroke="#fff" stroke-width="62"/><path d="M1255 40V300" fill="none" stroke="#07163a" stroke-width="32"/>
+<use href="#o" fill="#fff" stroke="#fff" stroke-width="150" stroke-linejoin="round"/>
+<use href="#o" fill="url(#back)" stroke="url(#back)" stroke-width="84" stroke-linejoin="round"/>
+<path fill="url(#face)" fill-rule="evenodd" d="M1075 347C1075 274.1 1115.5 232.6 1191 228.1L1249 224.7C1324.5 220.2 1365 256.9 1365 329.8L1365 426.8C1365 499.7 1324.5 541.2 1249 545.7L1191 549.1C1115.5 553.6 1075 516.9 1075 444ZM1157 428.2C1157 449.8 1173.3 465.2 1195 463.9L1245 460.9C1266.7 459.6 1283 442.3 1283 420.7L1283 344.7C1283 323 1266.7 307.6 1245 308.9L1195 311.9C1173.3 313.2 1157 330.5 1157 352.2Z"/>
+<g clip-path="url(#hole)"><path d="M1255 60V402A35 35 0 0 1 1185 402V300" fill="none" stroke="#07163a" stroke-width="30"/></g>
+<path d="M1170 296C1170 256 1175 222 1193 186C1201 218 1199 246 1199 270L1228 303C1213 303 1204 307 1199 316L1199 402L1170 402Z" fill="#07163a"/>
+</svg>

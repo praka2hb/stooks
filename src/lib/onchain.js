@@ -72,6 +72,23 @@ export async function loadStock(address) {
   };
 }
 
+/**
+ * Oracle price and daily move for many stocks at once (one Multicall3 request). For the home page tape, so only
+ * stocks with a Chainlink feed are worth asking about; a failed or missing read comes back as null.
+ */
+export async function loadQuotes(addresses) {
+  const contracts = addresses.flatMap(address => [
+    { address: config.oracle, abi: abis.oracle, functionName: 'price', args: [address] },
+    { address: config.oracle, abi: abis.oracle, functionName: 'dailyMove', args: [address] },
+  ]);
+  const results = await publicClient.multicall({ contracts });
+  const value = r => (r.status === 'success' && r.result[1] ? r.result[0] : null);
+  return addresses.map((address, i) => {
+    const px = value(results[2 * i]), move = value(results[2 * i + 1]);
+    return { address, price: px === null ? null : Number(formatUnits(px, 18)), move: move === null ? null : Number(move) / 100 };
+  });
+}
+
 export async function loadMarketOpen() {
   return config.clock ? read(config.clock, abis.clock, 'isOpen') : false;
 }

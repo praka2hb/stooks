@@ -1,22 +1,23 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDrafts } from '../lib/drafts';
 import { isLive } from '../lib/chain';
 import { loadCoins, useLoader } from '../lib/onchain';
 import { compactDollars, originalCoins, rules, stockById, units } from '../lib/market-data.mjs';
 import { coinPath } from '../lib/routes.mjs';
 import { MarketChart } from './market-graphics';
-import { Avatar, Delta, StockAvatar } from './market-ui';
+import { Avatar, Delta, StockLogo } from './market-ui';
+import { LaunchButton } from './launch-button';
 import { safeImage } from '../lib/coin-image';
 
 const tabs = [
-  ['cap', 'Market cap'],
-  ['volume', 'Volume'],
-  ['new', 'New'],
-  ['gainers', 'Gainers'],
-  ['vault', 'Vault size'],
+  ['cap', 'market cap'],
+  ['volume', 'volume'],
+  ['new', 'new'],
+  ['gainers', 'gainers'],
+  ['vault', 'vault size'],
 ];
 
 const sorters = {
@@ -38,9 +39,9 @@ const stockOf = coin => coin.stockInfo ?? stockById[coin.stock] ?? { id: coin.st
 const ruleNames = coin => coin.rules.filter(k => k !== 'floor').map(k => rules[k]?.name).filter(Boolean);
 
 /** Live coins have no price history until an indexer exists, so they get a placeholder instead of a made-up line. */
-function Spark({ coin, fill = false }) {
+function Spark({ coin }) {
   if (coin.live || coin.draft) return <span className="spark-empty">No chart yet</span>;
-  return <MarketChart coin={coin} fill={fill} />;
+  return <MarketChart coin={coin} />;
 }
 
 /** Big square art for trending cards: the coin's picture, or its ticker on the paired stock's colour. */
@@ -53,16 +54,29 @@ function CoinArt({ coin }) {
 
 function Trending({ coins }) {
   const rail = useRef(null);
+  // arrows only when the rail actually scrolls (with a handful of coins everything fits)
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    const check = () => setOverflows(el.scrollWidth > el.clientWidth + 1);
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    check();
+    return () => observer.disconnect();
+  }, [coins.length]);
   const scroll = dir => rail.current?.scrollBy({ left: dir * rail.current.clientWidth * 0.8, behavior: 'smooth' });
   if (!coins.length) return null;
   return (
     <section className="trending" aria-labelledby="trending-title">
       <div className="trending-head">
-        <h2 id="trending-title">Trending</h2>
-        <div className="rail-arrows">
-          <button type="button" aria-label="Scroll trending left" onClick={() => scroll(-1)}><Chevron dir={-1} /></button>
-          <button type="button" aria-label="Scroll trending right" onClick={() => scroll(1)}><Chevron dir={1} /></button>
-        </div>
+        <h2 id="trending-title">trending</h2>
+        {overflows && (
+          <div className="rail-arrows">
+            <button type="button" aria-label="Scroll trending left" onClick={() => scroll(-1)}><Chevron dir={-1} /></button>
+            <button type="button" aria-label="Scroll trending right" onClick={() => scroll(1)}><Chevron dir={1} /></button>
+          </div>
+        )}
       </div>
       <div className="trending-rail" ref={rail}>
         {coins.map((coin, i) => (
@@ -72,6 +86,12 @@ function Trending({ coins }) {
             <span className="trend-cap"><strong>{compactDollars.format(coin.cap)}</strong><Delta value={coin.change} /></span>
           </Link>
         ))}
+        {/* the open slot at the end of the rail: an invitation rather than empty card */}
+        <Link href="/launch/" className="trend-card trend-launch">
+          <span className="coin-art trend-launch-art" aria-hidden="true"><img src="/assets/mark.svg" alt="" width="506" height="520" /></span>
+          <span className="trend-name">your coin here</span>
+          <span className="trend-cap"><strong>launch one</strong><span className="trend-launch-note">wired to a stock</span></span>
+        </Link>
       </div>
     </section>
   );
@@ -81,8 +101,8 @@ function ListView({ coins }) {
   return (
     <div className="mk-list" role="table" aria-label="Coins">
       <div className="mk-row mk-head" role="row">
-        <span role="columnheader">Coin</span><span role="columnheader">Backed by</span><span role="columnheader" className="mk-graph-col">Graph</span>
-        <span role="columnheader">Vault</span><span role="columnheader">24h</span><span role="columnheader">Market cap</span>
+        <span role="columnheader">coin</span><span role="columnheader">backed by</span><span role="columnheader" className="mk-graph-col">graph</span>
+        <span role="columnheader">vault</span><span role="columnheader">24h</span><span role="columnheader">market cap</span>
       </div>
       {coins.map(coin => {
         const names = ruleNames(coin);
@@ -95,7 +115,7 @@ function ListView({ coins }) {
                 <small>{ageLabel(coin.age)}{names.length ? ` · ${names.slice(0, 2).join(' · ')}` : ''}</small>
               </span>
             </span>
-            <span className="mk-pair" role="cell"><StockAvatar stock={stockOf(coin)} />{coin.stock}</span>
+            <span className="mk-pair" role="cell"><StockLogo id={coin.stock} />{coin.stock}</span>
             <span className="mk-graph mk-graph-col" role="cell"><Spark coin={coin} /></span>
             <span className="monospace" role="cell">{coin.vault ? <>{units.format(coin.vault)} <small className="mk-unit">{coin.stock}</small></> : '—'}</span>
             <span role="cell"><Delta value={coin.change} /></span>
@@ -116,13 +136,14 @@ function GridView({ coins }) {
             <Avatar coin={coin} />
             <span>
               <span className="mk-title"><strong>{coin.name}</strong><em>{coin.symbol}</em></span>
-              <small><span className="mk-pair"><StockAvatar stock={stockOf(coin)} />{coin.stock}</span> · {ageLabel(coin.age)}</small>
+              <small className="mk-card-pair"><StockLogo id={coin.stock} />{coin.stock} · {ageLabel(coin.age)}</small>
             </span>
           </span>
-          <span className="mk-card-graph"><Spark coin={coin} fill /></span>
+          <span className="mk-card-graph"><Spark coin={coin} /></span>
           <span className="mk-card-foot">
-            <span><small>Market cap <Delta value={coin.change} /></small><strong>{compactDollars.format(coin.cap)}</strong></span>
-            <span><small>Vault · {coin.stock}</small><strong>{coin.vault ? units.format(coin.vault) : '—'}</strong></span>
+            <span><small>market cap</small><strong>{compactDollars.format(coin.cap)}</strong></span>
+            <span><small>24h</small><strong><Delta value={coin.change} /></strong></span>
+            <span><small>vault · {coin.stock}</small><strong>{coin.vault ? units.format(coin.vault) : '—'}</strong></span>
           </span>
         </Link>
       ))}
@@ -147,12 +168,13 @@ export function Markets({ stockFilter }) {
     .sort(sorters[tab]);
   const trending = [...allCoins].sort(sorters.volume).slice(0, 10);
   const status = isLive ? (live.loading && !live.data ? 'Loading from Base…' : live.error && !live.data ? 'Could not reach Base' : 'Live on Base') : 'Sample data';
+  const firstLoad = isLive && live.loading && !allCoins.length;
 
   return (
     <div className="markets-page">
       <div className="mk-heading">
-        <h1>Markets</h1>
-        <Link href="/launch/" className="button button-primary button-large">Launch a coin</Link>
+        <h1>markets.</h1>
+        <LaunchButton />
       </div>
 
       <Trending coins={trending} />
@@ -164,11 +186,11 @@ export function Markets({ stockFilter }) {
           ))}
         </div>
         <div className="mk-controls">
-          <label className="mk-search"><span className="sr-only">Search coins</span><input type="search" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} /></label>
+          <label className="mk-search"><span className="sr-only">Search coins</span><input type="search" placeholder="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
           <label className="mk-select">
             <span className="sr-only">Filter by stock</span>
             <select value={pair} onChange={e => setPair(e.target.value)}>
-              <option value="">Any stock</option>
+              <option value="">any stock</option>
               {pairs.map(p => <option key={p} value={p}>{p}</option>)}
             </select>
           </label>
@@ -179,10 +201,26 @@ export function Markets({ stockFilter }) {
         </div>
       </div>
 
-      {coins.length
-        ? (view === 'list' ? <ListView coins={coins} /> : <GridView coins={coins} />)
-        : <p className="empty-state" role="status">{isLive && !allCoins.length ? (live.loading ? 'Loading coins…' : 'No coins launched yet. Be the first.') : 'No coins match.'}</p>}
-      <p className="mk-note">{status}{!isLive && ' · these markets are examples for the demo'}</p>
+      {firstLoad
+        ? <LoadingRows />
+        : coins.length
+          ? (view === 'list' ? <ListView coins={coins} /> : <GridView coins={coins} />)
+          : <p className="empty-state" role="status">{isLive && !allCoins.length ? 'No coins launched yet. Be the first.' : 'No coins match.'}</p>}
+      {!firstLoad && <p className="mk-note">{status}{!isLive && ' · these markets are examples for the demo'}</p>}
+    </div>
+  );
+}
+
+/** Placeholder rows while the first read from Base is in flight. */
+function LoadingRows() {
+  return (
+    <div className="mk-list" role="status">
+      <span className="sr-only">Loading coins from Base…</span>
+      {[0, 1, 2].map(i => (
+        <div key={i} className="mk-ghost" aria-hidden="true" style={{ '--i': i }}>
+          <span className="ghost-dot" /><span className="ghost-bar" /><span className="ghost-bar is-short" />
+        </div>
+      ))}
     </div>
   );
 }

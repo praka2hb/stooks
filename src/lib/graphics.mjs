@@ -74,26 +74,17 @@ export function makeSeries(coin, range = '24h', benchmark = false) {
 export function drawSeries(canvas, series, options = {}) {
   const { context, width, height } = setupCanvas(canvas);
   if (!width || !height) return;
-  const { color = '#1546e8', fill = false, grid = false, benchmark } = options;
-  const inset = grid ? 14 : 2;
+  const { color = 'rgb(7, 22, 58)', fill = false, large = false, dashed = false, benchmark } = options;
+  const rgb = (color.match(/[\d.]+/g) ?? [7, 22, 58]).slice(0, 3).join(', ');
+  const inset = large ? 14 : 2;
   const plotHeight = height - inset * 2;
-  const plotWidth = width - inset * 2;
-
-  if (grid) {
-    context.strokeStyle = 'rgba(7, 22, 58, .07)';
-    for (let row = 0; row <= 4; row++) {
-      const y = Math.round(inset + row * plotHeight / 4) + 0.5;
-      context.beginPath();
-      context.moveTo(inset, y);
-      context.lineTo(width - inset, y);
-      context.stroke();
-    }
-  }
+  const plotWidth = width - (large ? inset + 46 : inset * 2); // room for the coin that rides the line
+  const left = large ? 0 : inset;
 
   function trace(points) {
     context.beginPath();
     points.forEach((point, index) => {
-      const x = inset + plotWidth * index / (points.length - 1);
+      const x = left + plotWidth * index / (points.length - 1);
       const y = inset + (1 - point) * plotHeight;
       if (index === 0) context.moveTo(x, y);
       else context.lineTo(x, y);
@@ -102,12 +93,12 @@ export function drawSeries(canvas, series, options = {}) {
 
   if (fill) {
     trace(series);
-    context.lineTo(width - inset, height - inset);
-    context.lineTo(inset, height - inset);
+    context.lineTo(left + plotWidth, height);
+    context.lineTo(left, height);
     context.closePath();
     const gradient = context.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, `${color}55`);
-    gradient.addColorStop(1, `${color}00`);
+    gradient.addColorStop(0, `rgba(${rgb}, .22)`);
+    gradient.addColorStop(1, `rgba(${rgb}, 0)`);
     context.fillStyle = gradient;
     context.fill();
   }
@@ -115,16 +106,20 @@ export function drawSeries(canvas, series, options = {}) {
   if (benchmark) {
     trace(benchmark);
     context.lineWidth = 1.6;
-    context.strokeStyle = 'rgba(7, 22, 58, .35)';
+    context.strokeStyle = `rgba(${rgb}, .5)`;
     context.setLineDash([6, 4]);
     context.stroke();
     context.setLineDash([]);
   }
 
-  trace(series);
-  context.lineWidth = grid ? 2.5 : 1.7;
-  context.strokeStyle = color;
   context.lineCap = 'round';
   context.lineJoin = 'round';
+  context.strokeStyle = `rgba(${rgb}, .16)`;
+  if (large) { trace(series); context.lineWidth = 16; context.stroke(); }
+  if (dashed) context.setLineDash([1, 5]);
+  trace(series);
+  context.lineWidth = large ? 5 : 2;
+  context.strokeStyle = color;
   context.stroke();
+  context.setLineDash([]);
 }
